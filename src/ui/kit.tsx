@@ -1,0 +1,176 @@
+import { useEffect, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react';
+
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+export const num = (v: number, dec = 0) =>
+  Number.isFinite(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : '—';
+export const brl = (v: number, dec = 2) =>
+  Number.isFinite(v) ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: dec, maximumFractionDigits: dec }) : '—';
+
+export function Card({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cx('rounded-2xl border border-stone-200 bg-white p-4 sm:p-5', className)}>
+      {(title || action) && (
+        <header className="mb-3 flex items-center justify-between gap-3">
+          {title && <h2 className="text-[15px] font-semibold text-stone-900">{title}</h2>}
+          {action}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'bom' | 'ruim' | 'alerta' }) {
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3">
+      <div className="text-xs font-medium text-stone-500">{label}</div>
+      <div className={cx('mt-1 text-2xl font-semibold tabular-nums', tone === 'bom' && 'text-pasto-700', tone === 'ruim' && 'text-red-700', tone === 'alerta' && 'text-amber-700', !tone && 'text-stone-900')}>{value}</div>
+      {hint && <div className="mt-0.5 text-xs text-stone-500">{hint}</div>}
+    </div>
+  );
+}
+
+const tons = {
+  verde: 'bg-pasto-50 text-pasto-800 ring-pasto-200',
+  amarelo: 'bg-amber-50 text-amber-800 ring-amber-200',
+  vermelho: 'bg-red-50 text-red-800 ring-red-200',
+  cinza: 'bg-stone-100 text-stone-700 ring-stone-200',
+  azul: 'bg-sky-50 text-sky-800 ring-sky-200',
+};
+export type Tom = keyof typeof tons;
+
+export function Badge({ tom = 'cinza', children }: { tom?: Tom; children: ReactNode }) {
+  return <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap', tons[tom])}>{children}</span>;
+}
+
+export function Button({ variant = 'primario', className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primario' | 'secundario' | 'perigo' | 'fantasma' }) {
+  return (
+    <button
+      {...p}
+      className={cx(
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium transition disabled:opacity-50',
+        variant === 'primario' && 'bg-pasto-700 text-white hover:bg-pasto-800',
+        variant === 'secundario' && 'border border-stone-300 bg-white text-stone-800 hover:bg-stone-50',
+        variant === 'perigo' && 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
+        variant === 'fantasma' && 'text-stone-600 hover:bg-stone-100',
+        className,
+      )}
+    />
+  );
+}
+
+export function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 sm:items-center sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-stone-900">{title}</h3>
+          <button aria-label="Fechar" className="rounded-full p-1 text-stone-500 hover:bg-stone-100" onClick={onClose}>✕</button>
+        </div>
+        <div className="space-y-3">{children}</div>
+        {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-stone-600">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-stone-400">{hint}</span>}
+    </label>
+  );
+}
+
+const inputCls = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-pasto-600 focus:ring-2 focus:ring-pasto-100';
+
+export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...p} className={cx(inputCls, p.className)} />;
+}
+
+/** Input numérico que aceita vírgula e não vira 0 ao apagar. */
+export function NumInput({ value, onChange, step, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: number; onChange: (v: number) => void }) {
+  return (
+    <input
+      {...p}
+      type="number"
+      inputMode="decimal"
+      step={step ?? 'any'}
+      value={Number.isFinite(value) ? value : ''}
+      onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value.replace(',', '.')))}
+      className={cx(inputCls, 'tabular-nums', p.className)}
+    />
+  );
+}
+
+export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...p} className={cx(inputCls, p.className)} />;
+}
+
+export function Vazio({ children }: { children: ReactNode }) {
+  return <div className="rounded-xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500">{children}</div>;
+}
+
+export function Tabela({ cab, children }: { cab: ReactNode[]; children: ReactNode }) {
+  return (
+    <div className="-mx-4 overflow-x-auto sm:mx-0">
+      <table className="w-full min-w-[560px] text-sm">
+        <thead>
+          <tr className="border-b border-stone-200 text-left text-xs text-stone-500">
+            {cab.map((c, i) => (
+              <th key={i} className={cx('px-3 py-2 font-medium', i > 0 && 'text-right')}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-stone-100 tabular-nums">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Td({ children, left, className }: { children: ReactNode; left?: boolean; className?: string }) {
+  return <td className={cx('px-3 py-2', !left && 'text-right', className)}>{children}</td>;
+}
+
+/** Valida campos obrigatórios/positivos; devolve a primeira mensagem de erro. */
+export function validar(regras: [boolean, string][]): string | null {
+  return regras.find(([ok]) => !ok)?.[1] ?? null;
+}
+
+export function Erro({ msg }: { msg: string | null }) {
+  return msg ? <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</div> : null;
+}
+
+/* ---------- Confirmação dentro da página ----------
+ * window.confirm é bloqueado em iframes/sandbox (e é feio no celular).
+ * `confirmar()` devolve uma Promise e é atendido pelo <ConfirmHost/> montado no App. */
+type Pedido = { msg: string; resolve: (ok: boolean) => void };
+let abrirPedido: ((p: Pedido) => void) | null = null;
+
+export function confirmar(msg: string): Promise<boolean> {
+  return new Promise((resolve) => (abrirPedido ? abrirPedido({ msg, resolve }) : resolve(window.confirm(msg))));
+}
+
+export function ConfirmHost() {
+  const [pedido, setPedido] = useState<Pedido | null>(null);
+  useEffect(() => {
+    abrirPedido = setPedido;
+    return () => { abrirPedido = null; };
+  }, []);
+  const fechar = (ok: boolean) => { pedido?.resolve(ok); setPedido(null); };
+  return (
+    <Modal open={!!pedido} title="Confirmar" onClose={() => fechar(false)} footer={<><Button variant="secundario" onClick={() => fechar(false)}>Cancelar</Button><Button variant="perigo" onClick={() => fechar(true)} autoFocus>Confirmar</Button></>}>
+      <p className="text-sm text-stone-700">{pedido?.msg}</p>
+    </Modal>
+  );
+}

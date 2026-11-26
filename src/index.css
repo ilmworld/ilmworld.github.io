@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-pasto-50: #f1f7ef;
+  --color-pasto-100: #dcecd6;
+  --color-pasto-200: #bcdab1;
+  --color-pasto-400: #78ae66;
+  --color-pasto-500: #569145;
+  --color-pasto-600: #427635;
+  --color-pasto-700: #355e2c;
+  --color-pasto-800: #2c4b26;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  input[type='number']::-webkit-inner-spin-button { opacity: 0.4; }
+}

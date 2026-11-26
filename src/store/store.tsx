@@ -1,0 +1,117 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Colecao, Dados, Parametros } from '../domain/types';
+import { dadosDemo, dadosVazios, PARAMETROS_PADRAO } from './demo';
+
+/**
+ * Persistência atrás de uma interface: hoje localStorage, amanhã Supabase/Firebase
+ * sem mexer nas telas. Para multiusuário de verdade, troque esta implementação por
+ * uma que fale com um backend com autenticação (nunca guarde senhas no navegador).
+ */
+export interface Repositorio {
+  carregar(): Dados | null;
+  salvar(d: Dados): void;
+}
+
+const CHAVE = 'mrpasto:v1';
+export const VERSAO_ATUAL = 1;
+
+export const repositorioLocal: Repositorio = {
+  carregar() {
+    try {
+      const raw = localStorage.getItem(CHAVE);
+      return raw ? migrar(JSON.parse(raw)) : null;
+    } catch {
+      return null;
+    }
+  },
+  salvar(d) {
+    try {
+      localStorage.setItem(CHAVE, JSON.stringify(d));
+    } catch {
+      /* armazenamento indisponível (aba anônima, cota cheia) — segue em memória */
+    }
+  },
+};
+
+/** Migrações de esquema: cada versão nova ganha um passo aqui. */
+export function migrar(raw: unknown): Dados {
+  const d = raw as Partial<Dados>;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.lotes)) throw new Error('Arquivo não parece um backup do Mr. Pasto.');
+  const base = dadosVazios();
+  return {
+    ...base,
+    ...d,
+    parametros: { ...PARAMETROS_PADRAO, ...(d.parametros ?? {}) },
+    versao: VERSAO_ATUAL,
+  } as Dados;
+}
+
+export const novoId = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+type Item<C extends Colecao> = Dados[C][number];
+
+interface Store {
+  dados: Dados;
+  upsert<C extends Colecao>(c: C, item: Item<C>): void;
+  remover(c: Colecao, id: string): void;
+  setParametros(p: Partial<Parametros>): void;
+  setFazenda(f: Dados['fazenda']): void;
+  substituir(d: Dados): void;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+export function StoreProvider({ children, repo = repositorioLocal }: { children: ReactNode; repo?: Repositorio }) {
+  const [dados, setDados] = useState<Dados>(() => repo.carregar() ?? dadosDemo());
+
+  useEffect(() => repo.salvar(dados), [dados, repo]);
+
+  const upsert = useCallback(<C extends Colecao>(c: C, item: Item<C>) => {
+    setDados((d) => {
+      const lista = d[c] as Item<C>[];
+      const i = lista.findIndex((x) => x.id === item.id);
+      const nova = i >= 0 ? lista.map((x, k) => (k === i ? item : x)) : [...lista, item];
+      return { ...d, [c]: nova };
+    });
+  }, []);
+
+  // Exclusão em cascata: nada de registros órfãos apontando para IDs que não existem.
+  const remover = useCallback((c: Colecao, id: string) => {
+    setDados((d) => {
+      const n: Dados = { ...d, [c]: (d[c] as { id: string }[]).filter((x) => x.id !== id) };
+      if (c === 'lotes') {
+        n.pesagens = d.pesagens.filter((x) => x.loteId !== id);
+        n.ajustes = d.ajustes.filter((x) => x.loteId !== id);
+        n.ocupacoes = d.ocupacoes.filter((x) => x.loteId !== id);
+      }
+      if (c === 'pastos') {
+        n.avaliacoes = d.avaliacoes.filter((x) => x.pastoId !== id);
+        n.fornecimentos = d.fornecimentos.filter((x) => x.pastoId !== id);
+        n.ocupacoes = d.ocupacoes.filter((x) => x.pastoId !== id);
+      }
+      if (c === 'suplementos') n.fornecimentos = d.fornecimentos.filter((x) => x.suplementoId !== id);
+      return n;
+    });
+  }, []);
+
+  const value = useMemo<Store>(
+    () => ({
+      dados,
+      upsert,
+      remover,
+      setParametros: (p) => setDados((d) => ({ ...d, parametros: { ...d.parametros, ...p } })),
+      setFazenda: (f) => setDados((d) => ({ ...d, fazenda: f })),
+      substituir: (nd) => setDados(nd),
+    }),
+    [dados, upsert, remover],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore(): Store {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useStore fora do StoreProvider');
+  return s;
+}
