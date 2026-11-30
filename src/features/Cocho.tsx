@@ -2,13 +2,11 @@ import { useMemo, useState } from 'react';
 import { fmtData } from '../domain/datas';
 import { cargaNoPasto } from '../domain/pastos';
 import { todosCochos } from '../domain/suplementacao';
-import type { Suplemento } from '../domain/types';
 import { novoId, useStore } from '../store/store';
-import { Badge, brl, Button, Card, confirmar, Erro, Field, Input, Modal, num, NumInput, Select, Tabela, Td, validar, Vazio, type Tom } from '../ui/kit';
+import { Badge, brl, Button, Card, confirmar, Erro, Field, Input, num, NumInput, Select, Tabela, Td, validar, Vazio, type Tom } from '../ui/kit';
 
 export function Cocho({ hoje }: { hoje: string }) {
   const { dados: d, remover } = useStore();
-  const [modalSup, setModalSup] = useState<Suplemento | null | 'novo'>(null);
   const cochos = useMemo(() => todosCochos(d, hoje), [d, hoje]);
   const tol = d.parametros.toleranciaConsumoPct;
   const tomDesvio = (v: number): Tom => (Math.abs(v) <= tol ? 'verde' : Math.abs(v) <= tol * 2 ? 'amarelo' : 'vermelho');
@@ -56,22 +54,6 @@ export function Cocho({ hoje }: { hoje: string }) {
         );
       })}
 
-      <Card title="Suplementos" action={<Button variant="secundario" onClick={() => setModalSup('novo')}>+ Suplemento</Button>}>
-        <Tabela cab={['Produto', 'R$/kg', 'MS %', 'Alvo % PV', 'Saco', '']}>
-          {d.suplementos.map((s) => (
-            <tr key={s.id}>
-              <Td left><div className="font-medium">{s.nome}</div><div className="text-xs text-stone-500">{s.tipo}</div></Td>
-              <Td>{brl(s.precoKgMN)}</Td>
-              <Td>{num(s.msPct)}</Td>
-              <Td>{num(s.consumoAlvoPctPV, 3)}</Td>
-              <Td>{num(s.pesoSacoKg)} kg</Td>
-              <Td><button className="text-xs font-medium text-pasto-700" onClick={() => setModalSup(s)}>editar</button></Td>
-            </tr>
-          ))}
-        </Tabela>
-      </Card>
-
-      {modalSup && <ModalSuplemento sup={modalSup === 'novo' ? null : modalSup} onClose={() => setModalSup(null)} />}
     </div>
   );
 }
@@ -134,7 +116,7 @@ function RegistroRapido({ hoje }: { hoje: string }) {
   };
 
   return (
-    <Card title="Registrar abastecimento de cocho">
+    <Card title="Registrar fornecimento nos cochos (salga)">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Field label="Pasto">
           <Select value={pastoId} onChange={(e) => escolherPasto(e.target.value)}>
@@ -145,7 +127,7 @@ function RegistroRapido({ hoje }: { hoje: string }) {
         <Field label="Suplemento">
           <Select value={supId} onChange={(e) => setSupId(e.target.value)}>
             <option value="">Selecione…</option>
-            {d.suplementos.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+            {d.suplementos.filter((s) => s.ativo || s.id === supId).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
           </Select>
         </Field>
         <Field label="Data"><Input type="date" value={data} max={hoje} onChange={(e) => setData(e.target.value)} /></Field>
@@ -163,56 +145,5 @@ function RegistroRapido({ hoje }: { hoje: string }) {
       </div>
       <div className="mt-2"><Erro msg={erro} /></div>
     </Card>
-  );
-}
-
-function ModalSuplemento({ sup, onClose }: { sup: Suplemento | null; onClose: () => void }) {
-  const { dados: d, upsert, remover } = useStore();
-  const [f, setF] = useState<Suplemento>(sup ?? { id: novoId(), nome: '', tipo: 'mineral', precoKgMN: NaN, msPct: 95, consumoAlvoPctPV: 0.03, pesoSacoKg: 25 });
-  const [erro, setErro] = useState<string | null>(null);
-  const set = <K extends keyof Suplemento>(k: K, v: Suplemento[K]) => setF((x) => ({ ...x, [k]: v }));
-  const usado = sup ? d.fornecimentos.some((x) => x.suplementoId === sup.id) : false;
-  const salvar = () => {
-    const e = validar([
-      [f.nome.trim() !== '', 'Informe o nome.'],
-      [f.precoKgMN > 0, 'Informe o preço por kg.'],
-      [f.msPct > 0 && f.msPct <= 100, 'MS deve estar entre 0 e 100%.'],
-      [f.consumoAlvoPctPV > 0 && f.consumoAlvoPctPV <= 2, 'Consumo-alvo em % do PV entre 0 e 2 (ex.: mineral 0,03).'],
-      [f.pesoSacoKg > 0, 'Informe o peso do saco.'],
-    ]);
-    if (e) return setErro(e);
-    upsert('suplementos', { ...f, nome: f.nome.trim() });
-    onClose();
-  };
-  return (
-    <Modal
-      open
-      title={sup ? 'Editar suplemento' : 'Novo suplemento'}
-      onClose={onClose}
-      footer={
-        <>
-          {sup && <Button variant="perigo" className="mr-auto" onClick={() => confirmar(usado ? 'Este suplemento tem abastecimentos registrados, que também serão excluídos. Continuar?' : 'Excluir suplemento?').then((ok) => { if (ok) { remover('suplementos', sup.id); onClose(); } })}>Excluir</Button>}
-          <Button variant="secundario" onClick={onClose}>Cancelar</Button>
-          <Button onClick={salvar}>Salvar</Button>
-        </>
-      }
-    >
-      <Field label="Nome"><Input value={f.nome} onChange={(e) => set('nome', e.target.value)} autoFocus /></Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Tipo">
-          <Select value={f.tipo} onChange={(e) => set('tipo', e.target.value as Suplemento['tipo'])}>
-            <option value="mineral">Mineral</option>
-            <option value="proteinado">Proteinado</option>
-            <option value="proteico-energetico">Proteico-energético</option>
-            <option value="racao">Ração</option>
-          </Select>
-        </Field>
-        <Field label="Preço (R$/kg)"><NumInput value={f.precoKgMN} onChange={(v) => set('precoKgMN', v)} /></Field>
-        <Field label="Matéria seca (%)"><NumInput value={f.msPct} onChange={(v) => set('msPct', v)} /></Field>
-        <Field label="Consumo-alvo (% PV)" hint="mineral 0,02–0,04 · proteinado 0,1 · PE 0,3–0,5"><NumInput value={f.consumoAlvoPctPV} onChange={(v) => set('consumoAlvoPctPV', v)} /></Field>
-        <Field label="Peso do saco (kg)"><NumInput value={f.pesoSacoKg} onChange={(v) => set('pesoSacoKg', v)} /></Field>
-      </div>
-      <Erro msg={erro} />
-    </Modal>
   );
 }

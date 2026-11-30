@@ -60,7 +60,7 @@ export function Button({ variant = 'primario', className, ...p }: React.ButtonHT
   );
 }
 
-export function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ open, title, onClose, children, footer, largo }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; largo?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -70,13 +70,13 @@ export function Modal({ open, title, onClose, children, footer }: { open: boolea
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx('max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl', largo ? 'sm:max-w-3xl' : 'sm:max-w-lg')} onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-stone-900">{title}</h3>
           <button aria-label="Fechar" className="rounded-full p-1 text-stone-500 hover:bg-stone-100" onClick={onClose}>✕</button>
         </div>
         <div className="space-y-3">{children}</div>
-        {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+        {footer && <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );
@@ -92,10 +92,12 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-const inputCls = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-pasto-600 focus:ring-2 focus:ring-pasto-100';
+/** Largura: total por padrão; se o className já define uma largura (w-…), respeita ela. */
+const larg = (c?: string) => (c && /(^|\s)w-/.test(c) ? '' : 'w-full');
+const inputCls = 'rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-pasto-600 focus:ring-2 focus:ring-pasto-100';
 
 export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cx(inputCls, p.className)} />;
+  return <input {...p} className={cx(inputCls, larg(p.className), p.className)} />;
 }
 
 /** Input numérico que aceita vírgula e não vira 0 ao apagar. */
@@ -108,13 +110,13 @@ export function NumInput({ value, onChange, step, ...p }: Omit<InputHTMLAttribut
       step={step ?? 'any'}
       value={Number.isFinite(value) ? value : ''}
       onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value.replace(',', '.')))}
-      className={cx(inputCls, 'tabular-nums', p.className)}
+      className={cx(inputCls, larg(p.className), 'tabular-nums', p.className)}
     />
   );
 }
 
 export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={cx(inputCls, p.className)} />;
+  return <select {...p} className={cx(inputCls, larg(p.className), p.className)} />;
 }
 
 export function Vazio({ children }: { children: ReactNode }) {

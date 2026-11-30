@@ -1,4 +1,5 @@
 import { diasEntre, somarDias } from './datas';
+import { precoSuplemento } from './nutricao';
 import { cargaNoPasto } from './pastos';
 import type { Dados, ISODate, Lote } from './types';
 import { cabecasNaData, gmdEfetivo, KG_POR_ARROBA, ocupacaoNaData, pesoEstimado } from './zootecnia';
@@ -99,7 +100,7 @@ export function custoSuplementoRealizadoCab(lote: Lote, d: Dados, hojeISO: ISODa
         if (c.loteIds.includes(lote.id)) pvLote += cabecasNaData(lote, d.ajustes, dia) * pesoEstimado(lote, d.pesagens, dia);
       }
       const sup = d.suplementos.find((s) => s.id === f.suplementoId);
-      if (pvTotal > 0 && sup) custoLote += f.kgMN * sup.precoKgMN * (pvLote / pvTotal);
+      if (pvTotal > 0 && sup) custoLote += f.kgMN * precoSuplemento(sup, d, f.data) * (pvLote / pvTotal);
     });
   }
   const cab = cabecasNaData(lote, d.ajustes, hojeISO);
@@ -129,7 +130,7 @@ export function entradaDoLote(lote: Lote, d: Dados, hojeISO: ISODate): EntradaPr
     gmdKg: gmdEfetivo(lote, d.pesagens),
     custoAquisicaoCab: lote.custoAquisicaoCab,
     custoSuplementoRealizadoCab: custoSuplementoRealizadoCab(lote, d, hojeISO),
-    custoSuplementoCabDia: sup ? pesoMedioFuturo * (sup.consumoAlvoPctPV / 100) * sup.precoKgMN : 0,
+    custoSuplementoCabDia: sup ? pesoMedioFuturo * (sup.consumoAlvoPctPV / 100) * precoSuplemento(sup, d, hojeISO) : 0,
     custoFixoCabDia: p.custoFixoCabDia,
     rendEntradaPct: p.rendimentoCarcacaEntradaPct,
     rendSaidaPct: p.rendimentoCarcacaSaidaPct,

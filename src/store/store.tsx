@@ -13,7 +13,7 @@ export interface Repositorio {
 }
 
 const CHAVE = 'mrpasto:v1';
-export const VERSAO_ATUAL = 1;
+export const VERSAO_ATUAL = 2;
 
 export const repositorioLocal: Repositorio = {
   carregar() {
@@ -38,12 +38,23 @@ export function migrar(raw: unknown): Dados {
   const d = raw as Partial<Dados>;
   if (!d || typeof d !== 'object' || !Array.isArray(d.lotes)) throw new Error('Arquivo não parece um backup do Mr. Pasto.');
   const base = dadosVazios();
-  return {
+  const out = {
     ...base,
     ...d,
     parametros: { ...PARAMETROS_PADRAO, ...(d.parametros ?? {}) },
     versao: VERSAO_ATUAL,
   } as Dados;
+  // v1 → v2: banco de alimentos, misturas formuladas e log das estratégias
+  out.alimentos = (d.alimentos ?? []).map((a) => ({ ...a, precos: a.precos ?? [], nutrientes: a.nutrientes ?? {} }));
+  out.logsSuplementos = d.logsSuplementos ?? [];
+  out.suplementos = (d.suplementos ?? []).map((s) => ({
+    ...s,
+    modo: s.modo ?? 'comercial',
+    ingredientes: s.ingredientes ?? [],
+    fornecidoEmSacos: s.fornecidoEmSacos ?? true,
+    ativo: s.ativo ?? true,
+  }));
+  return out;
 }
 
 export const novoId = () =>
@@ -90,7 +101,10 @@ export function StoreProvider({ children, repo = repositorioLocal }: { children:
         n.fornecimentos = d.fornecimentos.filter((x) => x.pastoId !== id);
         n.ocupacoes = d.ocupacoes.filter((x) => x.pastoId !== id);
       }
-      if (c === 'suplementos') n.fornecimentos = d.fornecimentos.filter((x) => x.suplementoId !== id);
+      if (c === 'suplementos') {
+        n.fornecimentos = d.fornecimentos.filter((x) => x.suplementoId !== id);
+        n.logsSuplementos = d.logsSuplementos.filter((x) => x.suplementoId !== id);
+      }
       return n;
     });
   }, []);

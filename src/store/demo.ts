@@ -14,10 +14,10 @@ export const PARAMETROS_PADRAO: Parametros = {
 
 export function dadosVazios(): Dados {
   return {
-    versao: 1,
+    versao: 2,
     fazenda: { nome: 'Minha Fazenda', cidade: '' },
     parametros: { ...PARAMETROS_PADRAO },
-    pastos: [], avaliacoes: [], lotes: [], ajustes: [], pesagens: [], ocupacoes: [], suplementos: [], fornecimentos: [],
+    pastos: [], avaliacoes: [], lotes: [], ajustes: [], pesagens: [], ocupacoes: [], alimentos: [], suplementos: [], logsSuplementos: [], fornecimentos: [],
   };
 }
 
@@ -26,7 +26,7 @@ export function dadosDemo(): Dados {
   const h = hoje();
   const d = (n: number) => somarDias(h, n);
   return {
-    versao: 1,
+    versao: 2,
     fazenda: { nome: 'Fazenda Demonstração', cidade: 'Redenção - PA' },
     parametros: { ...PARAMETROS_PADRAO },
     pastos: [
@@ -62,11 +62,22 @@ export function dadosDemo(): Dados {
       { id: 'o3', loteId: 'l2', pastoId: 'p2', inicio: d(-90) },
       { id: 'o4', loteId: 'l3', pastoId: 'p3', inicio: d(-55) },
     ],
-    suplementos: [
-      { id: 's1', nome: 'Mineral 80 P', tipo: 'mineral', precoKgMN: 4.1, msPct: 97, consumoAlvoPctPV: 0.025, pesoSacoKg: 25 },
-      { id: 's2', nome: 'Proteinado Águas 0,1%', tipo: 'proteinado', precoKgMN: 2.85, msPct: 90, consumoAlvoPctPV: 0.1, pesoSacoKg: 30 },
-      { id: 's3', nome: 'Proteico-energético 0,3%', tipo: 'proteico-energetico', precoKgMN: 1.95, msPct: 89, consumoAlvoPctPV: 0.3, pesoSacoKg: 40 },
+    alimentos: [
+      { id: 'al1', nome: 'Milho moído', categoria: 'energetico', precoKgMN: 1.2, msPct: 88, nutrientes: { ndt: 85, pb: 9, ee: 4, fdn: 12, fda: 3.5, ca: 0.3, p: 2.8, k: 3.5, s: 1.1, mg: 1.2 }, precos: [{ data: d(-20), precoKgMN: 1.35 }] },
+      { id: 'al2', nome: 'Farelo de soja', categoria: 'proteico', precoKgMN: 2.5, msPct: 89, nutrientes: { ndt: 81, pb: 48, ee: 2, fdn: 14, fda: 9, ca: 3.5, p: 6.5, k: 22, s: 4.4, mg: 3 }, precos: [] },
+      { id: 'al3', nome: 'Ureia pecuária', categoria: 'nnp', precoKgMN: 3.8, msPct: 99, nutrientes: { pb: 281, nnp: 281 }, precos: [] },
+      { id: 'al4', nome: 'Sal branco', categoria: 'mineral', precoKgMN: 0.9, msPct: 99, nutrientes: { na: 390, cl: 600 }, precos: [] },
+      { id: 'al5', nome: 'Núcleo mineral', categoria: 'mineral', precoKgMN: 6.5, msPct: 98, nutrientes: { ca: 150, p: 60, na: 100, s: 20, mg: 10, co: 80, cu: 1500, i: 70, mn: 1200, se: 20, zn: 4000 }, aditivo: 'Monensina', precos: [] },
     ],
+    suplementos: [
+      { id: 's1', nome: 'Mineral 80 P', tipo: 'mineral', modo: 'comercial', precoKgMN: 4.1, msPct: 97, nutrientes: { ca: 160, p: 80, na: 120, s: 20, co: 80, cu: 1500, i: 75, mn: 1300, se: 18, zn: 4500 }, ingredientes: [], consumoAlvoPctPV: 0.025, fornecidoEmSacos: true, pesoSacoKg: 25, ativo: true },
+      { id: 's2', nome: 'Proteinado Águas 0,1%', tipo: 'proteinado', modo: 'mistura', precoKgMN: 0, msPct: 0, ingredientes: [
+        { alimentoId: 'al1', inclusaoMSPct: 40 }, { alimentoId: 'al2', inclusaoMSPct: 25 }, { alimentoId: 'al3', inclusaoMSPct: 8 },
+        { alimentoId: 'al4', inclusaoMSPct: 17 }, { alimentoId: 'al5', inclusaoMSPct: 10 },
+      ], consumoAlvoPctPV: 0.1, gmdEsperadoKg: 0.6, fornecidoEmSacos: true, pesoSacoKg: 30, ativo: true },
+      { id: 's3', nome: 'Proteico-energético 0,3%', tipo: 'proteico-energetico', modo: 'comercial', precoKgMN: 1.95, msPct: 89, nutrientes: { ndt: 72, pb: 30 }, ingredientes: [], consumoAlvoPctPV: 0.3, gmdSazonal: { aguas: 0.8, transicaoAguasSeca: 0.6, seca: 0.45, transicaoSecaAguas: 0.55 }, fornecidoEmSacos: true, pesoSacoKg: 40, ativo: true },
+    ],
+    logsSuplementos: [],
     fornecimentos: [
       // Pasto da Sede — proteinado, consumo subindo acima do alvo
       { id: 'f1', pastoId: 'p1', suplementoId: 's2', data: d(-56), kgMN: 600 },

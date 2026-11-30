@@ -1,4 +1,5 @@
 import { diasEntre, somarDias } from './datas';
+import { precoSuplemento } from './nutricao';
 import { cargaNoPasto } from './pastos';
 import type { Dados, Fornecimento, ISODate, Suplemento } from './types';
 
@@ -66,7 +67,7 @@ export function consumoNoCocho(pastoId: string, suplementoId: string, d: Dados, 
       gCabDia: (f.kgMN * 1000) / cabecaDias,
       pctPV,
       desvioPct: sup.consumoAlvoPctPV > 0 ? (pctPV / sup.consumoAlvoPctPV - 1) * 100 : 0,
-      custoCabDia: (f.kgMN * sup.precoKgMN) / cabecaDias,
+      custoCabDia: (f.kgMN * precoSuplemento(sup, d, f.data)) / cabecaDias,
     });
   }
 

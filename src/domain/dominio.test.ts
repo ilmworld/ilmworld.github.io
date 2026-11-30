@@ -4,10 +4,12 @@ import { situacaoPasto } from './pastos';
 import { consumoNoCocho } from './suplementacao';
 import type { Dados } from './types';
 import { cabecasNaData, gmdReal, pesoEstimado } from './zootecnia';
+import { composicaoMistura, precoAlimentoNaData, precoSuplemento } from './nutricao';
+import { migrar } from '../store/store';
 
 function base(): Dados {
   return {
-    versao: 1,
+    versao: 2,
     fazenda: { nome: 'Teste', cidade: '' },
     parametros: {
       precoArrobaVenda: 300,
@@ -25,7 +27,9 @@ function base(): Dados {
     ajustes: [],
     pesagens: [],
     ocupacoes: [{ id: 'o1', loteId: 'l1', pastoId: 'p1', inicio: '2026-01-01' }],
-    suplementos: [{ id: 's1', nome: 'Mineral', tipo: 'mineral', precoKgMN: 4, msPct: 95, consumoAlvoPctPV: 0.03, pesoSacoKg: 25 }],
+    alimentos: [],
+    suplementos: [{ id: 's1', nome: 'Mineral', tipo: 'mineral', modo: 'comercial', precoKgMN: 4, msPct: 95, ingredientes: [], consumoAlvoPctPV: 0.03, fornecidoEmSacos: true, pesoSacoKg: 25, ativo: true }],
+    logsSuplementos: [],
     fornecimentos: [],
   };
 }
@@ -105,5 +109,39 @@ describe('economia', () => {
     expect(p.arrobasProduzidas).toBeCloseTo(5, 5); // (450−300)×0,5/15
     expect(p.custoArrobaProduzida).toBeCloseTo(90, 5); // (150 + 300) / 5
     expect(p.margemCab).toBeCloseTo(15 * 300 - 2500 - 450, 5);
+  });
+});
+
+describe('nutrição', () => {
+  const milho = { id: 'm', nome: 'Milho', categoria: 'energetico' as const, precoKgMN: 1, msPct: 80, nutrientes: { pb: 10, ndt: 80 }, precos: [{ data: '2026-03-01', precoKgMN: 2 }] };
+  const ureia = { id: 'u', nome: 'Ureia', categoria: 'nnp' as const, precoKgMN: 4, msPct: 100, nutrientes: { pb: 280 }, precos: [] };
+
+  it('preço do alimento segue a vigência', () => {
+    expect(precoAlimentoNaData(milho, '2026-02-28')).toBe(1);
+    expect(precoAlimentoNaData(milho, '2026-03-01')).toBe(2);
+  });
+
+  it('mistura: MS global, preço MN e ficha nutricional em base MS', () => {
+    // 80% MS milho + 20% MS ureia → MN: 0,8/0,8 = 1 kg milho + 0,2/1 = 0,2 kg ureia = 1,2 kg MN por kg MS
+    const c = composicaoMistura([{ alimentoId: 'm', inclusaoMSPct: 80 }, { alimentoId: 'u', inclusaoMSPct: 20 }], [milho, ureia], '2026-01-01');
+    expect(c.msPct).toBeCloseTo(100 / 1.2, 6);
+    expect(c.precoKgMN).toBeCloseTo((1 * 1 + 0.2 * 4) / 1.2, 6);
+    expect(c.nutrientes.pb).toBeCloseTo(0.8 * 10 + 0.2 * 280, 6);
+    expect(c.partesMN[0]!.inclusaoMNPct).toBeCloseTo(100 / 1.2, 6);
+  });
+
+  it('preço da mistura muda quando o alimento muda de preço', () => {
+    const sup = { ...base().suplementos[0]!, modo: 'mistura' as const, ingredientes: [{ alimentoId: 'm', inclusaoMSPct: 100 }] };
+    const d = { alimentos: [milho] };
+    expect(precoSuplemento(sup, d, '2026-02-01')).toBeCloseTo(1, 6);
+    expect(precoSuplemento(sup, d, '2026-03-05')).toBeCloseTo(2, 6);
+  });
+
+  it('migração v1 → v2 mantém suplementos como produto comercial', () => {
+    const v1 = { ...base(), versao: 1, alimentos: undefined, logsSuplementos: undefined, suplementos: [{ id: 'x', nome: 'Sal', tipo: 'mineral', precoKgMN: 3, msPct: 98, consumoAlvoPctPV: 0.03, pesoSacoKg: 25 }] };
+    const v2 = migrar(v1);
+    expect(v2.versao).toBe(2);
+    expect(v2.alimentos).toEqual([]);
+    expect(v2.suplementos[0]).toMatchObject({ modo: 'comercial', ativo: true, ingredientes: [], fornecidoEmSacos: true });
   });
 });

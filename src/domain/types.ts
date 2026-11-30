@@ -78,15 +78,85 @@ export interface Ocupacao {
   fim?: ISODate;
 }
 
+/** Chaves dos nutrientes do banco de alimentos (base matéria seca). */
+export type NutrienteKey =
+  | 'ndt' | 'pb' | 'ee' | 'nnp' | 'fdn' | 'fda'
+  | 'ca' | 'p' | 'k' | 's' | 'na' | 'cl' | 'mg'
+  | 'co' | 'cu' | 'fe' | 'i' | 'mn' | 'se' | 'zn'
+  | 'vitA' | 'vitD' | 'vitE';
+
+export type Nutrientes = Partial<Record<NutrienteKey, number>>;
+
+export type CategoriaAlimento = 'energetico' | 'proteico' | 'nnp' | 'mineral' | 'volumoso' | 'aditivo' | 'outro';
+
+/** Preço vigente a partir de uma data. */
+export interface PrecoVigencia {
+  data: ISODate;
+  precoKgMN: number;
+}
+
+export interface Alimento {
+  id: Id;
+  nome: string;
+  categoria: CategoriaAlimento;
+  /** Preço-base (R$/kg MN), usado antes da primeira vigência cadastrada. */
+  precoKgMN: number;
+  msPct: number;
+  nutrientes: Nutrientes; // base MS
+  aditivo?: string;
+  precos: PrecoVigencia[];
+}
+
+export interface IngredienteMistura {
+  alimentoId: Id;
+  /** Inclusão na matéria seca da mistura (%). A soma deve dar 100. */
+  inclusaoMSPct: number;
+}
+
+export interface GmdSazonal {
+  aguas: number;
+  transicaoAguasSeca: number;
+  seca: number;
+  transicaoSecaAguas: number;
+}
+
+/**
+ * Estratégia de suplementação: produto comercial pronto ou mistura formulada na fazenda.
+ * Para mistura, preço e MS são CALCULADOS a partir dos ingredientes (ver nutricao.ts).
+ */
 export interface Suplemento {
   id: Id;
   nome: string;
   tipo: 'mineral' | 'proteinado' | 'proteico-energetico' | 'racao';
-  precoKgMN: number; // R$/kg na matéria natural
-  msPct: number; // % de matéria seca
-  /** Consumo-alvo em % do peso vivo (MN). Ex.: mineral 0,03; proteinado 0,1. */
+  modo: 'comercial' | 'mistura';
+  /** Só para produto comercial: R$/kg MN. */
+  precoKgMN: number;
+  /** Só para produto comercial: % de MS. */
+  msPct: number;
+  /** Só para produto comercial: composição informada pelo fabricante (base MS). */
+  nutrientes?: Nutrientes;
+  /** Só para mistura. */
+  ingredientes: IngredienteMistura[];
+  /** Consumo-alvo em % do peso vivo, na matéria natural (o que vai ao cocho). */
   consumoAlvoPctPV: number;
+  gmdEsperadoKg?: number;
+  gmdSazonal?: GmdSazonal;
+  fornecidoEmSacos: boolean;
   pesoSacoKg: number;
+  ativo: boolean;
+}
+
+/** Registro de cada criação/edição de estratégia (o "log nutricional" da versão antiga). */
+export interface LogSuplemento {
+  id: Id;
+  suplementoId: Id;
+  quando: string; // ISO data-hora
+  acao: 'criação' | 'edição';
+  nome: string;
+  precoKgMN: number;
+  msPct: number;
+  consumoAlvoPctPV: number;
+  resumo: string;
 }
 
 /** Abastecimento de cocho: quanto de suplemento foi colocado num pasto numa data. */
@@ -123,7 +193,9 @@ export interface Dados {
   ajustes: AjusteCabecas[];
   pesagens: Pesagem[];
   ocupacoes: Ocupacao[];
+  alimentos: Alimento[];
   suplementos: Suplemento[];
+  logsSuplementos: LogSuplemento[];
   fornecimentos: Fornecimento[];
 }
 
