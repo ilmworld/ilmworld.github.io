@@ -1,4 +1,5 @@
 import { diasEntre, fmtData } from './datas';
+import { saldoItem } from './estoque';
 import { situacaoPasto } from './pastos';
 import { todosCochos } from './suplementacao';
 import type { Dados, ISODate } from './types';
@@ -12,7 +13,7 @@ export interface Alerta {
   titulo: string;
   detalhe: string;
   /** Aba onde o usuário resolve o problema. */
-  aba: 'pastos' | 'lotes' | 'cocho';
+  aba: 'pastos' | 'lotes' | 'cocho' | 'estoque' | 'planejamento';
 }
 
 const n0 = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
@@ -76,6 +77,21 @@ export function gerarAlertas(d: Dados, hojeISO: ISODate): Alerta[] {
     }
     if (!ocupacaoNaData(lote.id, d.ocupacoes, hojeISO)) {
       out.push({ id: `sem-pasto-${lote.id}`, severidade: 'media', aba: 'lotes', titulo: `${lote.nome}: sem pasto definido`, detalhe: 'Registre a movimentação para o lote entrar nos cálculos de lotação e consumo.' });
+    }
+  }
+
+  for (const item of d.itensEstoque) {
+    const saldo = saldoItem(item.id, d.movEstoque);
+    if (saldo < item.minimoKg) {
+      out.push({ id: `est-${item.id}`, severidade: saldo <= 0 ? 'alta' : 'media', aba: 'estoque', titulo: `Estoque crítico: ${item.nome}`, detalhe: `Saldo de ${n0(saldo)} kg, abaixo do mínimo de ${n0(item.minimoKg)} kg.` });
+    }
+  }
+
+  for (const e of d.eventos) {
+    const dias = diasEntre(hojeISO, e.data);
+    if (dias >= 0 && dias <= 3) {
+      const lote = d.lotes.find((l) => l.id === e.loteId)?.nome;
+      out.push({ id: `ev-${e.id}`, severidade: 'info', aba: 'planejamento', titulo: `${dias === 0 ? 'Hoje' : dias === 1 ? 'Amanhã' : `Em ${dias} dias`}: ${e.titulo}`, detalhe: `${lote ?? 'Todos os lotes'} · ${fmtData(e.data)}${e.obs ? ` · ${e.obs}` : ''}` });
     }
   }
 

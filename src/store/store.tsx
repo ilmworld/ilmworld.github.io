@@ -13,7 +13,7 @@ export interface Repositorio {
 }
 
 const CHAVE = 'mrpasto:v1';
-export const VERSAO_ATUAL = 2;
+export const VERSAO_ATUAL = 3;
 
 export const repositorioLocal: Repositorio = {
   carregar() {
@@ -54,6 +54,22 @@ export function migrar(raw: unknown): Dados {
     fornecidoEmSacos: s.fornecidoEmSacos ?? true,
     ativo: s.ativo ?? true,
   }));
+  // v2 → v3: pastos com vários capins, água, cocho e piquetes; lotes com estratégia e dados comerciais
+  out.pastos = (d.pastos ?? []).map((p) => {
+    const antigo = p as typeof p & { capim?: string };
+    return {
+      ...p,
+      fazenda: p.fazenda ?? out.fazenda.nome,
+      capins: p.capins ?? (antigo.capim ? [{ nome: antigo.capim, proporcao: 100 }] : []),
+      tipoAgua: p.tipoAgua ?? 'bebedouro',
+      metrosCocho: p.metrosCocho ?? 0,
+      piquetes: p.piquetes ?? [],
+    };
+  });
+  out.lotes = (d.lotes ?? []).map((l) => ({ ...l, estrategias: l.estrategias ?? [] }));
+  for (const k of ['logsLotes', 'animais', 'alocacoesAnimais', 'pesagensAnimais', 'itensEstoque', 'movEstoque', 'batidas', 'planejamentos', 'eventos', 'cenarios'] as const) {
+    (out as unknown as Record<string, unknown[]>)[k] = (d[k] as unknown[] | undefined) ?? [];
+  }
   return out;
 }
 
@@ -95,10 +111,25 @@ export function StoreProvider({ children, repo = repositorioLocal }: { children:
         n.pesagens = d.pesagens.filter((x) => x.loteId !== id);
         n.ajustes = d.ajustes.filter((x) => x.loteId !== id);
         n.ocupacoes = d.ocupacoes.filter((x) => x.loteId !== id);
+        n.logsLotes = d.logsLotes.filter((x) => x.loteId !== id);
+        n.alocacoesAnimais = d.alocacoesAnimais.filter((x) => x.loteId !== id);
+        n.planejamentos = d.planejamentos.filter((x) => x.loteId !== id);
+        n.eventos = d.eventos.filter((x) => x.loteId !== id);
+      }
+      if (c === 'animais') {
+        n.alocacoesAnimais = d.alocacoesAnimais.filter((x) => x.animalId !== id);
+        n.pesagensAnimais = d.pesagensAnimais.filter((x) => x.animalId !== id);
+      }
+      if (c === 'itensEstoque') n.movEstoque = d.movEstoque.filter((x) => x.itemId !== id);
+      if (c === 'fornecimentos' || c === 'batidas') {
+        const tipo = c === 'fornecimentos' ? 'fornecimento' : 'batida';
+        n.movEstoque = d.movEstoque.filter((x) => !(x.origem?.tipo === tipo && x.origem.id === id));
       }
       if (c === 'pastos') {
         n.avaliacoes = d.avaliacoes.filter((x) => x.pastoId !== id);
+        const fornRemovidos = new Set(d.fornecimentos.filter((x) => x.pastoId === id).map((x) => x.id));
         n.fornecimentos = d.fornecimentos.filter((x) => x.pastoId !== id);
+        n.movEstoque = d.movEstoque.filter((x) => !(x.origem?.tipo === 'fornecimento' && fornRemovidos.has(x.origem.id)));
         n.ocupacoes = d.ocupacoes.filter((x) => x.pastoId !== id);
       }
       if (c === 'suplementos') {

@@ -13,12 +13,38 @@ export type Id = string;
 
 export type Categoria = 'bezerro' | 'garrote' | 'boi' | 'novilha' | 'vaca';
 
+export type TipoAgua = 'bebedouro' | 'represa' | 'rio_corrego';
+
+export interface Capim {
+  nome: string;
+  /** Proporção da área (%). A soma dos capins deve dar 100. */
+  proporcao: number;
+}
+
+export interface Piquete {
+  nome: string;
+  diasPermanencia: number;
+}
+
+/** Previsão de suplementação do pasto (definida na movimentação). */
+export interface SuplementacaoPrevista {
+  suplementoId?: Id;
+  kgCabDia: number;
+  intervaloDias: number;
+}
+
 export interface Pasto {
   id: Id;
   nome: string;
+  fazenda: string;
   retiro: string;
   areaHa: number;
-  capim: string;
+  capins: Capim[];
+  tipoAgua: TipoAgua;
+  metrosCocho: number;
+  /** Pastejo rotacionado: lista de piquetes (vazio = contínuo). */
+  piquetes: Piquete[];
+  suplementacaoPrevista?: SuplementacaoPrevista;
   /** Massa de forragem mínima a manter (kg MS/ha) — resíduo pós-pastejo. */
   residuoKgMSHa: number;
   /** Taxa de acúmulo de forragem estimada para a época (kg MS/ha/dia). 0 na seca. */
@@ -47,7 +73,24 @@ export interface Lote {
   gmdPrevistoKg: number;
   /** Peso-alvo de saída (kg) para projeções. */
   pesoAlvoKg: number;
+  idadeMeses?: number;
+  /** Preço da arroba na compra (R$/@), quando a compra foi por arroba. */
+  precoArrobaCompra?: number;
+  origem?: string;
+  parceiro?: string;
+  /** Estratégias nutricionais vinculadas ao longo do tempo; a vigente é a última com início ≤ data. */
+  estrategias: { suplementoId: Id; inicio: ISODate }[];
   encerrado?: boolean;
+}
+
+/** Registro de acontecimentos do lote (criação, edição, movimentação, unificação, apartação…). */
+export interface LogLote {
+  id: Id;
+  loteId: Id;
+  quando: string; // ISO data-hora
+  data: ISODate;
+  acao: 'criação' | 'edição' | 'movimentação' | 'ajuste' | 'unificação' | 'apartação' | 'pesagem';
+  texto: string;
 }
 
 /** Ajustes no número de cabeças: morte, venda, entrada, transferência. */
@@ -56,7 +99,7 @@ export interface AjusteCabecas {
   loteId: Id;
   data: ISODate;
   delta: number; // negativo = saída
-  motivo: 'morte' | 'venda' | 'compra' | 'transferencia' | 'outro';
+  motivo: 'morte' | 'venda' | 'compra' | 'transferencia' | 'unificacao' | 'apartacao' | 'outro';
   obs?: string;
 }
 
@@ -67,6 +110,11 @@ export interface Pesagem {
   data: ISODate;
   pesoMedioKg: number;
   cabecasPesadas: number;
+  /**
+   * 'calculada' = média recalculada por mudança de composição (unificação/apartação).
+   * Serve de novo ponto de partida: o GMD real passa a ser medido a partir dela.
+   */
+  tipo?: 'balanca' | 'calculada' | 'curral';
 }
 
 /** Período em que um lote ocupou um pasto. `fim` vazio = ainda está lá. */
@@ -166,6 +214,124 @@ export interface Fornecimento {
   suplementoId: Id;
   data: ISODate;
   kgMN: number;
+  /** Cabeças informadas no lançamento (substitui a contagem automática no período). */
+  cabecasInformadas?: number;
+}
+
+/* ---------- Animais individuais ---------- */
+
+export interface Animal {
+  id: Id;
+  brinco: string;
+  rfid?: string;
+  raca: string;
+  sexo: 'M' | 'F';
+  /** 'YYYY-MM' */
+  nascimento?: string;
+  pesoInicialKg: number;
+  dataEntrada: ISODate;
+  valorCompra?: number;
+  origem?: string;
+  situacao: 'ativo' | 'morto' | 'vendido';
+}
+
+/** Período em que um animal pertenceu a um lote. */
+export interface AlocacaoAnimal {
+  id: Id;
+  animalId: Id;
+  loteId: Id;
+  inicio: ISODate;
+  fim?: ISODate;
+}
+
+export interface PesagemAnimal {
+  id: Id;
+  animalId: Id;
+  data: ISODate;
+  pesoKg: number;
+}
+
+/* ---------- Estoque ---------- */
+
+export interface ItemEstoque {
+  id: Id;
+  nome: string;
+  tipo: 'insumo' | 'comercial';
+  minimoKg: number;
+  /** Insumo ligado a um alimento do banco (para o misturador dar baixa). */
+  alimentoId?: Id;
+  /** Produto ligado a uma estratégia (para a salga dar baixa). */
+  suplementoId?: Id;
+}
+
+export interface MovEstoque {
+  id: Id;
+  itemId: Id;
+  data: ISODate;
+  tipo: 'entrada' | 'saida';
+  kg: number;
+  /** R$/kg (entradas). */
+  precoKg?: number;
+  motivo: string;
+  obs?: string;
+  /** Movimento gerado automaticamente por outro registro (some junto se ele for excluído). */
+  origem?: { tipo: 'fornecimento' | 'batida'; id: Id };
+}
+
+/** Batida do misturador realizada. */
+export interface Batida {
+  id: Id;
+  data: ISODate;
+  suplementoId: Id;
+  kgMN: number;
+  responsavel?: string;
+}
+
+/* ---------- Planejamento ---------- */
+
+export type Estacao = 'aguas' | 'transicaoAguasSeca' | 'seca' | 'transicaoSecaAguas';
+
+export interface PlanejamentoAnual {
+  id: Id;
+  loteId: Id;
+  estrategias: Partial<Record<Estacao, Id>>;
+}
+
+export interface EventoCalendario {
+  id: Id;
+  data: ISODate;
+  titulo: string;
+  tipo: 'suplementacao' | 'sanidade' | 'pesagem' | 'manejo' | 'outro';
+  /** Vazio = todos os lotes. */
+  loteId?: Id;
+  obs?: string;
+}
+
+export interface PeriodoCenario {
+  id: Id;
+  dias: number;
+  gmdKg: number;
+  consumoPctPV: number;
+  /** Estratégia cadastrada; se vazio, usa preço e MS manuais. */
+  suplementoId?: Id;
+  precoKgMN: number;
+  msPct: number;
+  descricao?: string;
+}
+
+export interface Cenario {
+  id: Id;
+  nome: string;
+  cabecas: number;
+  idadeMeses: number;
+  pesoInicialKg: number;
+  precoArrobaCompra: number;
+  precoArrobaVenda: number;
+  rendEntradaPct: number;
+  rendSaidaPct: number;
+  /** Custos fixos por cabeça/dia (pasto, mão de obra, sanidade, juros). */
+  custoFixoCabDia?: number;
+  periodos: PeriodoCenario[];
 }
 
 export interface Parametros {
@@ -181,6 +347,8 @@ export interface Parametros {
   /** Tolerância de desvio do consumo de suplemento em relação ao alvo (%). */
   toleranciaConsumoPct: number;
   diasMaxSemPesagem: number;
+  /** Mês (1–12) de início de cada estação do ano na região. */
+  inicioEstacoes: Record<Estacao, number>;
 }
 
 export interface Dados {
@@ -196,6 +364,16 @@ export interface Dados {
   alimentos: Alimento[];
   suplementos: Suplemento[];
   logsSuplementos: LogSuplemento[];
+  logsLotes: LogLote[];
+  animais: Animal[];
+  alocacoesAnimais: AlocacaoAnimal[];
+  pesagensAnimais: PesagemAnimal[];
+  itensEstoque: ItemEstoque[];
+  movEstoque: MovEstoque[];
+  batidas: Batida[];
+  planejamentos: PlanejamentoAnual[];
+  eventos: EventoCalendario[];
+  cenarios: Cenario[];
   fornecimentos: Fornecimento[];
 }
 

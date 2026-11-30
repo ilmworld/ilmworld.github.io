@@ -16,3 +16,9 @@
   html { -webkit-tap-highlight-color: transparent; }
   input[type='number']::-webkit-inner-spin-button { opacity: 0.4; }
 }
+
+/* Impressão: só a área de impressão (folha de batida, receitas) */
+@media print {
+  body:has(#area-impressao) > #root { display: none !important; }
+  #area-impressao { position: static !important; padding: 0 !important; }
+}

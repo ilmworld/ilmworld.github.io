@@ -16,7 +16,7 @@ export interface PontoPeso {
   data: ISODate;
   dia: number; // dias desde a entrada
   peso: number;
-  origem: 'entrada' | 'pesagem';
+  origem: 'entrada' | 'pesagem' | 'recalculo';
 }
 
 /** Série de pesos reais do lote: entrada + pesagens, em ordem cronológica. */
@@ -28,9 +28,20 @@ export function seriePesos(lote: Lote, pesagens: Pesagem[]): PontoPeso[] {
     .filter((p) => p.loteId === lote.id && p.data >= lote.dataEntrada)
     .sort((a, b) => a.data.localeCompare(b.data))
     .forEach((p) =>
-      pts.push({ data: p.data, dia: diasEntre(lote.dataEntrada, p.data), peso: p.pesoMedioKg, origem: 'pesagem' }),
+      pts.push({ data: p.data, dia: diasEntre(lote.dataEntrada, p.data), peso: p.pesoMedioKg, origem: p.tipo === 'calculada' ? 'recalculo' : 'pesagem' }),
     );
   return pts;
+}
+
+/**
+ * Pontos usados no GMD: a partir da última média recalculada (unificação/apartação muda a
+ * composição do lote — misturar pesos de antes e depois distorce o ganho).
+ */
+function pontosParaGmd(lote: Lote, pesagens: Pesagem[]): PontoPeso[] {
+  const pts = seriePesos(lote, pesagens);
+  let ini = 0;
+  pts.forEach((p, i) => { if (p.origem === 'recalculo') ini = i; });
+  return pts.slice(ini);
 }
 
 /**
@@ -39,7 +50,7 @@ export function seriePesos(lote: Lote, pesagens: Pesagem[]): PontoPeso[] {
  * pegar só o primeiro e o último ponto. Retorna null sem pesagens.
  */
 export function gmdReal(lote: Lote, pesagens: Pesagem[]): number | null {
-  const pts = seriePesos(lote, pesagens);
+  const pts = pontosParaGmd(lote, pesagens);
   if (pts.length < 2) return null;
   const n = pts.length;
   const mx = pts.reduce((s, p) => s + p.dia, 0) / n;
@@ -55,7 +66,7 @@ export function gmdReal(lote: Lote, pesagens: Pesagem[]): number | null {
 
 /** GMD entre as duas últimas pesagens — mostra a tendência recente (efeito da época). */
 export function gmdUltimoPeriodo(lote: Lote, pesagens: Pesagem[]): number | null {
-  const pts = seriePesos(lote, pesagens);
+  const pts = pontosParaGmd(lote, pesagens);
   if (pts.length < 2) return null;
   const a = pts[pts.length - 2]!;
   const b = pts[pts.length - 1]!;
@@ -91,3 +102,15 @@ export function lotesNoPasto(pastoId: string, ocupacoes: Ocupacao[], data: ISODa
     .filter((o) => o.pastoId === pastoId && o.inicio <= data && (!o.fim || o.fim > data))
     .map((o) => o.loteId);
 }
+
+/** Estratégia nutricional vigente do lote numa data. */
+export function estrategiaVigente(lote: Lote, data: ISODate): string | undefined {
+  return [...lote.estrategias].sort((a, b) => a.inicio.localeCompare(b.inicio)).filter((e) => e.inicio <= data).pop()?.suplementoId;
+}
+
+export function lotesAtivos(lotes: Lote[]): Lote[] {
+  return lotes.filter((l) => !l.encerrado);
+}
+
+/** UA de uma quantidade de cabeças com dado peso médio. */
+export const ua = (cabecas: number, pesoKg: number) => (cabecas * pesoKg) / KG_POR_UA;

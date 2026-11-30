@@ -89,3 +89,20 @@ export function situacaoPasto(pasto: Pasto, d: Dados, data: ISODate): SituacaoPa
 
   return { pasto, carga, uaHa, avaliacao, massaAtualKgMSHa: massa, saldoDiarioKgMSHa: saldo, diasDeCapim, lotacaoEquilibrioUaHa, status };
 }
+
+/** Capim predominante (maior proporção) — para listas e filtros. */
+export function capimPrincipal(p: Pasto): string {
+  return [...p.capins].sort((a, b) => b.proporcao - a.proporcao)[0]?.nome ?? '—';
+}
+
+export function descricaoCapins(p: Pasto): string {
+  if (p.capins.length === 0) return '—';
+  if (p.capins.length === 1) return p.capins[0]!.nome;
+  return p.capins.map((c) => `${c.nome} ${c.proporcao}%`).join(' · ');
+}
+
+export const NOME_AGUA: Record<Pasto['tipoAgua'], string> = {
+  bebedouro: 'Bebedouro artificial',
+  represa: 'Represa natural',
+  rio_corrego: 'Córrego / rio',
+};

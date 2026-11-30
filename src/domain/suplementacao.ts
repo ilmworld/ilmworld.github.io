@@ -56,8 +56,14 @@ export function consumoNoCocho(pastoId: string, suplementoId: string, d: Dados, 
       cabecaDias += c.cabecas;
       pvDias += c.pesoVivoTotalKg;
     }
+    // Cabeças informadas no lançamento substituem a contagem automática (peso médio mantido).
+    if (f.cabecasInformadas && f.cabecasInformadas > 0) {
+      const pesoMedio = cabecaDias > 0 ? pvDias / cabecaDias : NaN;
+      cabecaDias = f.cabecasInformadas * dias;
+      pvDias = Number.isFinite(pesoMedio) ? cabecaDias * pesoMedio : NaN;
+    }
     if (cabecaDias === 0) continue;
-    const pctPV = (f.kgMN / pvDias) * 100;
+    const pctPV = Number.isFinite(pvDias) && pvDias > 0 ? (f.kgMN / pvDias) * 100 : NaN;
     periodos.push({
       inicio: f.data,
       fim: prox.data,
@@ -66,7 +72,7 @@ export function consumoNoCocho(pastoId: string, suplementoId: string, d: Dados, 
       cabecaDias,
       gCabDia: (f.kgMN * 1000) / cabecaDias,
       pctPV,
-      desvioPct: sup.consumoAlvoPctPV > 0 ? (pctPV / sup.consumoAlvoPctPV - 1) * 100 : 0,
+      desvioPct: sup.consumoAlvoPctPV > 0 && Number.isFinite(pctPV) ? (pctPV / sup.consumoAlvoPctPV - 1) * 100 : 0,
       custoCabDia: (f.kgMN * precoSuplemento(sup, d, f.data)) / cabecaDias,
     });
   }

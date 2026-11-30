@@ -96,7 +96,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 const larg = (c?: string) => (c && /(^|\s)w-/.test(c) ? '' : 'w-full');
 const inputCls = 'rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-pasto-600 focus:ring-2 focus:ring-pasto-100';
 
-export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
+export function Input(p: React.ComponentProps<'input'>) {
   return <input {...p} className={cx(inputCls, larg(p.className), p.className)} />;
 }
 

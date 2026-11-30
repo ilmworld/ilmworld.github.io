@@ -9,7 +9,7 @@ import { migrar } from '../store/store';
 
 function base(): Dados {
   return {
-    versao: 2,
+    versao: 3,
     fazenda: { nome: 'Teste', cidade: '' },
     parametros: {
       precoArrobaVenda: 300,
@@ -20,10 +20,11 @@ function base(): Dados {
       eficienciaPastejoPct: 50,
       toleranciaConsumoPct: 25,
       diasMaxSemPesagem: 60,
+      inicioEstacoes: { aguas: 11, transicaoAguasSeca: 4, seca: 6, transicaoSecaAguas: 10 },
     },
-    pastos: [{ id: 'p1', nome: 'P1', retiro: 'R', areaHa: 10, capim: 'Marandu', residuoKgMSHa: 1500, taxaAcumuloKgMSHaDia: 0 }],
+    pastos: [{ id: 'p1', nome: 'P1', fazenda: 'F', retiro: 'R', areaHa: 10, capins: [{ nome: 'Marandu', proporcao: 100 }], tipoAgua: 'bebedouro', metrosCocho: 10, piquetes: [], residuoKgMSHa: 1500, taxaAcumuloKgMSHaDia: 0 }],
     avaliacoes: [{ id: 'a1', pastoId: 'p1', data: '2026-01-01', massaKgMSHa: 3000 }],
-    lotes: [{ id: 'l1', nome: 'L1', categoria: 'garrote', dataEntrada: '2026-01-01', cabecasEntrada: 10, pesoEntradaKg: 300, custoAquisicaoCab: 2500, gmdPrevistoKg: 0.5, pesoAlvoKg: 450 }],
+    lotes: [{ id: 'l1', nome: 'L1', categoria: 'garrote', dataEntrada: '2026-01-01', cabecasEntrada: 10, pesoEntradaKg: 300, custoAquisicaoCab: 2500, gmdPrevistoKg: 0.5, pesoAlvoKg: 450, estrategias: [] }],
     ajustes: [],
     pesagens: [],
     ocupacoes: [{ id: 'o1', loteId: 'l1', pastoId: 'p1', inicio: '2026-01-01' }],
@@ -31,6 +32,8 @@ function base(): Dados {
     suplementos: [{ id: 's1', nome: 'Mineral', tipo: 'mineral', modo: 'comercial', precoKgMN: 4, msPct: 95, ingredientes: [], consumoAlvoPctPV: 0.03, fornecidoEmSacos: true, pesoSacoKg: 25, ativo: true }],
     logsSuplementos: [],
     fornecimentos: [],
+    logsLotes: [], animais: [], alocacoesAnimais: [], pesagensAnimais: [], itensEstoque: [], movEstoque: [],
+    batidas: [], planejamentos: [], eventos: [], cenarios: [],
   };
 }
 
@@ -137,10 +140,13 @@ describe('nutrição', () => {
     expect(precoSuplemento(sup, d, '2026-03-05')).toBeCloseTo(2, 6);
   });
 
-  it('migração v1 → v2 mantém suplementos como produto comercial', () => {
+  it('migração v1 → v3: suplemento vira produto comercial e capim vira lista de capins', () => {
     const v1 = { ...base(), versao: 1, alimentos: undefined, logsSuplementos: undefined, suplementos: [{ id: 'x', nome: 'Sal', tipo: 'mineral', precoKgMN: 3, msPct: 98, consumoAlvoPctPV: 0.03, pesoSacoKg: 25 }] };
+    (v1 as unknown as { pastos: unknown[] }).pastos = [{ id: 'p', nome: 'P', retiro: 'R', areaHa: 5, capim: 'Mombaça', residuoKgMSHa: 2000, taxaAcumuloKgMSHaDia: 30 }];
     const v2 = migrar(v1);
-    expect(v2.versao).toBe(2);
+    expect(v2.versao).toBe(3);
+    expect(v2.pastos[0]).toMatchObject({ capins: [{ nome: 'Mombaça', proporcao: 100 }], tipoAgua: 'bebedouro', piquetes: [] });
+    expect(v2.animais).toEqual([]);
     expect(v2.alimentos).toEqual([]);
     expect(v2.suplementos[0]).toMatchObject({ modo: 'comercial', ativo: true, ingredientes: [], fornecidoEmSacos: true });
   });

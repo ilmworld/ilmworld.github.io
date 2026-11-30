@@ -3,9 +3,12 @@ import { hoje as hojeFn } from '../domain/datas';
 import type { Parametros } from '../domain/types';
 import { dadosDemo, dadosVazios } from '../store/demo';
 import { migrar, useStore } from '../store/store';
-import { Button, Card, confirmar, Field, Input, NumInput } from '../ui/kit';
+import { ESTACOES } from '../domain/planejamento';
+import { Button, Card, confirmar, Field, Input, NumInput, Select } from '../ui/kit';
 
-const PARAMS: { k: keyof Parametros; label: string; hint: string }[] = [
+export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+const PARAMS: { k: Exclude<keyof Parametros, 'inicioEstacoes'>; label: string; hint: string }[] = [
   { k: 'precoArrobaVenda', label: 'Preço da @ (R$)', hint: 'Boi gordo na sua praça' },
   { k: 'rendimentoCarcacaEntradaPct', label: 'Rendimento entrada (%)', hint: 'Animal magro ~50%' },
   { k: 'rendimentoCarcacaSaidaPct', label: 'Rendimento saída (%)', hint: 'Boi gordo a pasto ~52–54%' },
@@ -66,6 +69,19 @@ export function DadosTab() {
           {PARAMS.map(({ k, label, hint }) => (
             <Field key={k} label={label} hint={hint}>
               <NumInput value={d.parametros[k]} onChange={(v) => Number.isFinite(v) && setParametros({ [k]: v })} />
+            </Field>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Estações do ano na região">
+        <p className="mb-3 text-sm text-stone-600">Mês de início de cada estação. Usado no planejamento anual, no calendário e no GMD por estação das estratégias.</p>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {ESTACOES.map((e) => (
+            <Field key={e.id} label={e.nome}>
+              <Select value={d.parametros.inicioEstacoes[e.id]} onChange={(ev) => setParametros({ inicioEstacoes: { ...d.parametros.inicioEstacoes, [e.id]: Number(ev.target.value) } })}>
+                {MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+              </Select>
             </Field>
           ))}
         </div>
