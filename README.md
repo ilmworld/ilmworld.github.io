@@ -3,17 +3,19 @@
 Gestão de bovinos a pasto: lotes, pesagens, pastos, cocho e economia do ciclo. Endereço: **https://mr-pasto.github.io**
 
 ```
-Celular / computador ──► App (calcula no aparelho) ──► Banco (Firebase) ──► todos os usuários da fazenda
+Celular / computador ──► App (calcula no aparelho) ──► Banco (Supabase, schema mrpasto) ──► todos os usuários da fazenda
 ```
 
-O Mr. Pasto é **independente do Mr. Control e do Mr. Report**: outro endereço, outro banco (Firebase em vez de Supabase)
-e outro cadastro de pessoas.
+O Mr. Pasto tem endereço e cadastro de pessoas próprios. O banco fica no mesmo projeto Supabase do Mr. Control, num
+schema separado (`mrpasto`), sem acesso aos dados dele.
 
 | Pasta / arquivo | O que tem |
 |---|---|
 | `src/` | o app (React + TypeScript) |
 | `src/domain/` | cálculos zootécnicos e econômicos, com testes automáticos |
-| `public/config.js` | configuração **pública** do Firebase |
+| `public/config.js` | endereço e chave **pública** do banco |
+| `supabase/01_mr_pasto.sql` | tabelas, login, permissões e funções do banco (schema `mrpasto`) |
+| `src/store/remoto.ts` | conexão com o banco, sessão, cópia no aparelho e sincronização |
 | `public/sw.js` | funcionamento sem internet (só arquivos do app) |
 | `.github/workflows/publicar-app.yml` | roda os testes, gera o app e publica no GitHub Pages a cada alteração |
 
@@ -21,25 +23,49 @@ Nenhum dado de fazenda e nenhuma senha ficam neste repositório.
 
 ---
 
+## Quem vê o quê (igual ao Mr. Control e ao Mr. Report)
+
+| Papel | Como entra | Pode |
+|---|---|---|
+| **Administrador** | usuário (nome.sobrenome) + senha | todas as fazendas; cadastra fazendas e pessoas (aba **Acesso**) |
+| **Técnico** | usuário + senha | só as fazendas marcadas para ele; edita tudo nelas |
+| **Capataz** | usuário + senha | só as fazendas marcadas; lançamentos de campo |
+| **Equipe da fazenda** | só a senha da fazenda | lançamentos de campo da própria fazenda |
+
+Lançamentos de campo = salga, pesagens, curral, animais, movimentações, ajustes de rebanho, avaliações de forragem,
+estoque, batidas e agenda. Cadastros (lotes, pastos, estratégias, alimentos, parâmetros) ficam com técnico e administrador.
+
+Segurança: senhas guardadas com criptografia; 10 senhas erradas em 15 minutos bloqueiam o endereço por 15 minutos;
+sessão vale 180 dias no aparelho ("lembrar de mim") ou 12 horas; trocar a senha de uma fazenda ou desativar uma pessoa
+desconecta na hora. Nenhuma tabela é acessível direto pelo app: tudo passa por funções que conferem a sessão.
+
+Sem internet, os lançamentos ficam guardados no aparelho e são enviados quando a conexão volta. O app baixa só o que
+mudou desde a última vez (funciona com dezenas de milhares de animais).
+
+---
+
 ## Instalação (uma vez)
 
-### 1. Endereço do app (GitHub Pages)
-1. No GitHub, crie a organização **`mr-pasto`** (Free) e, dentro dela, o repositório público **`mr-pasto.github.io`**.
-2. Envie o conteúdo desta pasta para o repositório (branch `main`).
-3. No repositório: **Settings → Pages → Source: GitHub Actions**.
-4. Em 1 a 2 minutos, abra **https://mr-pasto.github.io**. Sem banco configurado, o app abre em **modo local**
-   (os dados ficam só no aparelho; use Ajustes → Exportar backup).
+### 1. Endereço do app (GitHub Pages) — já feito
+Repositório `mr-pasto/mr-pasto.github.io`, **Settings → Pages → Source: GitHub Actions**.
 
-### 2. Banco de dados (Firebase): projeto próprio do Mr. Pasto
-5. Em **console.firebase.google.com**, crie o projeto `mr-pasto` (plano Spark, gratuito, sem cartão).
-6. **Firestore Database → Criar banco de dados**, região `southamerica-east1` (São Paulo), modo produção.
-7. **Authentication → Método de login → E-mail/senha → Ativar.**
-8. **Configurações do projeto → Seus apps → Web (`</>`)**: registre o app e copie o bloco `firebaseConfig`.
-9. **Authentication → Configurações → Domínios autorizados**: adicione `mr-pasto.github.io`.
+### 2. Banco de dados: schema `mrpasto` no projeto do Mr. Control
+O plano gratuito do Supabase permite 2 projetos; o Mr. Pasto fica dentro do projeto do Mr. Control, num schema
+separado (`mrpasto`). O script **não altera nada do Mr. Control** (que usa o schema `public`).
 
-### 3. Ligar o app ao banco
-10. No GitHub, abra `public/config.js` → lápis → cole `apiKey`, `authDomain`, `projectId` e `appId` → **Commit changes**.
-    Esses valores podem ficar visíveis: quem protege os dados são as regras de segurança do Firestore.
+1. No Supabase do **Mr. Control**: **Integrations → Data API → Settings → Exposed schemas**: deixe `public` **e** `mrpasto`.
+2. **SQL Editor → New query**: cole todo o conteúdo de `supabase/01_mr_pasto.sql` e clique em **Run**.
+   Deve aparecer "Mr. Pasto instalado no schema mrpasto".
+3. Numa nova query, troque nome, usuário e senha pelos seus e rode:
+   ```sql
+   select mrpasto.definir_primeiro_adm('Seu Nome Completo', 'nome.sobrenome', 'uma-senha-forte');
+   ```
+   A senha precisa ter pelo menos 8 caracteres. O cadastro de pessoas do Mr. Pasto é separado do Mr. Control.
+4. Abra **https://mr-pasto.github.io**, entre com esse usuário e cadastre a primeira fazenda (código, nome e senha da equipe).
+
+### 3. Ligação com o banco
+`public/config.js` já aponta para o projeto do Mr. Control (endereço e chave **pública**).
+Com os campos vazios, o app volta ao modo local (sem login, dados só no aparelho).
 
 ---
 

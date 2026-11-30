@@ -20,7 +20,8 @@ const PARAMS: { k: Exclude<keyof Parametros, 'inicioEstacoes'>; label: string; h
 ];
 
 export function DadosTab() {
-  const { dados: d, setParametros, setFazenda, substituir } = useStore();
+  const { dados: d, setParametros, setFazenda, substituir, status, pode } = useStore();
+  const remoto = status.modo === 'remoto';
   const arq = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -89,15 +90,17 @@ export function DadosTab() {
 
       <Card title="Backup">
         <p className="mb-3 text-sm text-stone-600">
-          Nesta versão os dados ficam só neste navegador. Exporte um backup com frequência — e antes de trocar de celular ou limpar o navegador.
+          {remoto
+            ? 'Os dados ficam no banco e são compartilhados com a equipe da fazenda. O backup em arquivo serve como cópia extra e para levar dados de um lugar para outro.'
+            : 'Modo local: os dados ficam só neste navegador. Exporte um backup com frequência — e antes de trocar de celular ou limpar o navegador.'}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={exportar}>Exportar backup (.json)</Button>
           <Button variant="secundario" onClick={copiar}>Copiar backup</Button>
           <Button variant="secundario" onClick={() => arq.current?.click()}>Importar backup</Button>
           <input ref={arq} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importar(f); e.target.value = ''; }} />
-          <Button variant="secundario" onClick={() => confirmar('Carregar a fazenda de demonstração? Os dados atuais serão substituídos.').then((ok) => ok && substituir(dadosDemo()))}>Carregar demonstração</Button>
-          <Button variant="perigo" onClick={() => confirmar('Apagar TODOS os dados? Exporte um backup antes.').then((ok) => ok && substituir(dadosVazios()))}>Começar do zero</Button>
+          {pode('config') && <Button variant="secundario" onClick={() => confirmar(`Carregar a fazenda de demonstração? Os dados atuais serão substituídos${remoto ? ' para TODOS os usuários desta fazenda' : ''}.`).then((ok) => ok && substituir({ ...dadosDemo(), fazenda: d.fazenda }))}>Carregar demonstração</Button>}
+          {pode('config') && <Button variant="perigo" onClick={() => confirmar(`Apagar TODOS os dados${remoto ? ' desta fazenda, para todos os usuários' : ''}? Exporte um backup antes.`).then((ok) => ok && substituir({ ...dadosVazios(), fazenda: d.fazenda }))}>Começar do zero</Button>}
         </div>
         {msg && <p className="mt-3 text-sm text-stone-700">{msg}</p>}
       </Card>

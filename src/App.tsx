@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { fmtData, hoje as hojeFn } from './domain/datas';
 import { Painel } from './features/Painel';
+import { nomeDoUsuario, useAuth } from './auth/Auth';
 import { useStore } from './store/store';
-import { ConfirmHost, cx, Modal } from './ui/kit';
+import { cx, Modal, Select } from './ui/kit';
 
 // Cada tela é carregada sob demanda: o primeiro carregamento fica leve no celular.
 const carregar = <K extends string>(imp: () => Promise<Record<K, React.ComponentType<{ hoje: string }>>>, nome: K) =>
@@ -17,9 +18,10 @@ const Misturador = carregar(() => import('./features/Misturador'), 'Misturador')
 const Estoque = carregar(() => import('./features/Estoque'), 'Estoque');
 const Planejamento = carregar(() => import('./features/Planejamento'), 'Planejamento');
 const Simulador = carregar(() => import('./features/Simulador'), 'Simulador');
+const Acesso = lazy(() => import('./features/Acesso').then((m) => ({ default: m.Acesso })));
 const DadosTab = lazy(() => import('./features/DadosTab').then((m) => ({ default: m.DadosTab })));
 
-export type Aba = 'painel' | 'lotes' | 'animais' | 'manejo' | 'pastos' | 'cocho' | 'misturas' | 'misturador' | 'estoque' | 'planejamento' | 'simulador' | 'dados';
+export type Aba = 'painel' | 'lotes' | 'animais' | 'manejo' | 'pastos' | 'cocho' | 'misturas' | 'misturador' | 'estoque' | 'planejamento' | 'simulador' | 'dados' | 'acesso';
 
 /** `celular: true` = aparece na barra inferior; as demais ficam no menu "Mais". */
 const ABAS: { id: Aba; nome: string; icone: string; grupo: string; celular?: boolean }[] = [
@@ -35,18 +37,29 @@ const ABAS: { id: Aba; nome: string; icone: string; grupo: string; celular?: boo
   { id: 'planejamento', nome: 'Calendário e planejamento', icone: '📅', grupo: 'Planejamento' },
   { id: 'simulador', nome: 'Simulador', icone: '＄', grupo: 'Planejamento' },
   { id: 'dados', nome: 'Ajustes e backup', icone: '⚙', grupo: 'Fazenda' },
+  { id: 'acesso', nome: 'Acesso: fazendas e pessoas', icone: '🔑', grupo: 'Fazenda' },
 ];
-const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
 const curto = (a: (typeof ABAS)[number]) => (a.id === 'painel' ? 'Painel' : a.nome.split(' ')[0]!);
 
 export default function App() {
   const { dados } = useStore();
+  const auth = useAuth();
+  // A aba "Acesso" só aparece para administrador (no modo local, sem banco, aparece com a explicação)
+  const abas = ABAS.filter((a) => a.id !== 'acesso' || !auth || auth.sessao.papel === 'adm');
+  const GRUPOS = [...new Set(abas.map((a) => a.grupo))];
   const [aba, setAba] = useState<Aba>(() => {
     const h = location.hash.slice(1) as Aba;
-    return ABAS.some((a) => a.id === h) ? h : 'painel';
+    return abas.some((a) => a.id === h) ? h : 'painel';
   });
   const [hoje, setHoje] = useState(hojeFn());
   const [mais, setMais] = useState(false);
+
+  // Links com #aba (e o botão voltar) trocam de tela
+  useEffect(() => {
+    const f = () => { const h = location.hash.slice(1) as Aba; if (abas.some((x) => x.id === h)) setAba(h); };
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, [abas]);
 
   useEffect(() => {
     history.replaceState(null, '', `#${aba}`);
@@ -59,10 +72,11 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
-  const atual = ABAS.find((a) => a.id === aba)!;
+  const atual = abas.find((a) => a.id === aba) ?? abas[0]!;
 
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900">
+      <AvisoSync />
       {/* Menu lateral (computador) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-stone-200 bg-white lg:flex">
         <div className="flex items-center gap-2.5 px-4 py-4">
@@ -76,7 +90,7 @@ export default function App() {
           {GRUPOS.map((g) => (
             <div key={g} className="mt-3">
               <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-400">{g}</div>
-              {ABAS.filter((a) => a.grupo === g).map((a) => (
+              {abas.filter((a) => a.grupo === g).map((a) => (
                 <button key={a.id} onClick={() => setAba(a.id)} aria-current={aba === a.id ? 'page' : undefined}
                   className={cx('flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition', aba === a.id ? 'bg-pasto-50 font-semibold text-pasto-800' : 'text-stone-600 hover:bg-stone-50')}>
                   <span className="w-5 text-center">{a.icone}</span>{a.nome}
@@ -85,7 +99,7 @@ export default function App() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-stone-100 px-4 py-3 text-xs text-stone-500">{fmtData(hoje)}</div>
+        <div className="border-t border-stone-100 px-3 py-3"><PainelUsuario hoje={hoje} /></div>
       </aside>
 
       <div className="pb-24 lg:pb-8 lg:pl-60">
@@ -117,15 +131,14 @@ export default function App() {
             {aba === 'planejamento' && <Planejamento hoje={hoje} />}
             {aba === 'simulador' && <Simulador hoje={hoje} />}
             {aba === 'dados' && <DadosTab />}
+            {aba === 'acesso' && <Acesso />}
           </Suspense>
         </main>
       </div>
 
-      <ConfirmHost />
-
       {/* Navegação inferior no celular — uso no campo, com uma mão. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white lg:hidden" aria-label="Seções">
-        {ABAS.filter((a) => a.celular).map((a) => (
+        {abas.filter((a) => a.celular).map((a) => (
           <button key={a.id} onClick={() => setAba(a.id)} className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px]', aba === a.id ? 'font-semibold text-pasto-700' : 'text-stone-500')}>
             <span className="text-base leading-none">{a.icone}</span>
             {curto(a)}
@@ -137,11 +150,12 @@ export default function App() {
         </button>
       </nav>
       <Modal open={mais} title="Seções" onClose={() => setMais(false)}>
+        <div className="rounded-xl bg-stone-50 p-3"><PainelUsuario hoje={hoje} /></div>
         {GRUPOS.map((g) => (
           <div key={g}>
             <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-stone-400">{g}</div>
             <div className="grid grid-cols-2 gap-2">
-              {ABAS.filter((a) => a.grupo === g).map((a) => (
+              {abas.filter((a) => a.grupo === g).map((a) => (
                 <button key={a.id} onClick={() => { setAba(a.id); setMais(false); }} className={cx('flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm', aba === a.id ? 'border-pasto-600 bg-pasto-50 font-semibold text-pasto-800' : 'border-stone-200 text-stone-700')}>
                   <span>{a.icone}</span>{a.nome}
                 </button>
@@ -152,4 +166,39 @@ export default function App() {
       </Modal>
     </div>
   );
+}
+
+/** Usuário, fazenda, sincronização, trocar senha e sair. */
+function PainelUsuario({ hoje }: { hoje: string }) {
+  const auth = useAuth();
+  const { status, sincronizar } = useStore();
+  if (!auth) return <div className="text-xs text-stone-500">{fmtData(hoje)} · modo local (dados só neste aparelho)</div>;
+  const { sessao } = auth;
+  return (
+    <div className="space-y-2 text-xs">
+      {sessao.fazendas.length > 1 && (
+        <Select value={auth.fazendaId} onChange={(e) => auth.trocarFazenda(e.target.value)} className="py-1.5 text-xs" aria-label="Fazenda">
+          {sessao.fazendas.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+        </Select>
+      )}
+      <div className="font-medium text-stone-800">{nomeDoUsuario(sessao)}</div>
+      <button onClick={sincronizar} className="flex items-center gap-1.5 text-left text-stone-500 hover:text-stone-800" title="Sincronizar agora">
+        <span className={cx('h-2 w-2 shrink-0 rounded-full', status.erro ? 'bg-amber-500' : status.pendentes ? 'bg-sky-500' : 'bg-pasto-600', status.sincronizando && 'animate-pulse')} />
+        {status.sincronizando ? 'Sincronizando…' : status.erro ? `Sem conexão${status.pendentes ? ` · ${status.pendentes} a enviar` : ''}` : status.pendentes ? `${status.pendentes} alteração(ões) a enviar` : status.ultimaSync ? `Sincronizado ${status.ultimaSync.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Conectando…'}
+      </button>
+      <div className="flex gap-3">
+        {sessao.papel !== 'equipe' && <button className="text-pasto-700 hover:underline" onClick={auth.trocarSenha}>Trocar senha</button>}
+        <button className="text-stone-500 hover:text-red-700" onClick={auth.sair}>Sair</button>
+      </div>
+    </div>
+  );
+}
+
+/** Faixa de aviso quando há erro de sincronização ou carregamento inicial. */
+function AvisoSync() {
+  const { status } = useStore();
+  if (status.modo === 'local') return null;
+  if (!status.pronto) return <div className="fixed inset-x-0 top-0 z-50 bg-sky-600 px-4 py-1.5 text-center text-xs text-white">Carregando os dados da fazenda…</div>;
+  if (!status.erro) return null;
+  return <div className="fixed inset-x-0 bottom-16 z-40 mx-auto w-fit max-w-[92vw] rounded-xl bg-amber-100 px-3 py-2 text-center text-xs text-amber-900 shadow lg:bottom-4">{status.erro}</div>;
 }

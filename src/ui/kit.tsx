@@ -156,11 +156,16 @@ export function Erro({ msg }: { msg: string | null }) {
 /* ---------- Confirmação dentro da página ----------
  * window.confirm é bloqueado em iframes/sandbox (e é feio no celular).
  * `confirmar()` devolve uma Promise e é atendido pelo <ConfirmHost/> montado no App. */
-type Pedido = { msg: string; resolve: (ok: boolean) => void };
+type Pedido = { msg: string; resolve: (ok: boolean) => void; aviso?: boolean };
 let abrirPedido: ((p: Pedido) => void) | null = null;
 
 export function confirmar(msg: string): Promise<boolean> {
   return new Promise((resolve) => (abrirPedido ? abrirPedido({ msg, resolve }) : resolve(window.confirm(msg))));
+}
+
+/** Aviso com um botão só (substitui window.alert). */
+export function avisar(msg: string): Promise<boolean> {
+  return new Promise((resolve) => (abrirPedido ? abrirPedido({ msg, resolve, aviso: true }) : (window.alert(msg), resolve(true))));
 }
 
 export function ConfirmHost() {
@@ -171,7 +176,8 @@ export function ConfirmHost() {
   }, []);
   const fechar = (ok: boolean) => { pedido?.resolve(ok); setPedido(null); };
   return (
-    <Modal open={!!pedido} title="Confirmar" onClose={() => fechar(false)} footer={<><Button variant="secundario" onClick={() => fechar(false)}>Cancelar</Button><Button variant="perigo" onClick={() => fechar(true)} autoFocus>Confirmar</Button></>}>
+    <Modal open={!!pedido} title={pedido?.aviso ? 'Aviso' : 'Confirmar'} onClose={() => fechar(false)}
+      footer={pedido?.aviso ? <Button onClick={() => fechar(true)} autoFocus>Entendi</Button> : <><Button variant="secundario" onClick={() => fechar(false)}>Cancelar</Button><Button variant="perigo" onClick={() => fechar(true)} autoFocus>Confirmar</Button></>}>
       <p className="text-sm text-stone-700">{pedido?.msg}</p>
     </Modal>
   );

@@ -65,9 +65,10 @@ Legenda: ✅ pronto · 🟡 parcial · ⬜ a fazer · 🔧 mudança proposital e
 - ✅ Planejamento anual por lote (águas, transição, seca, transição) com projeção de ganho e custo
 - ✅ Simulador — falta o comparador de vários cenários com períodos encadeados
 
-## Etapa 9 — Fazenda, equipe e acesso (próxima, junto com o banco)  *(junto com o banco Supabase, schema `mrpasto`)*
-- ⬜ Login, fazendas, papéis (administrador, técnico, equipe da fazenda) no padrão do Mr. Control
-- ⬜ Vincular pessoas à fazenda; registro de auditoria
+## Etapa 9 — Fazenda, equipe e acesso ✅ *(banco Supabase, schema `mrpasto`)*
+- ✅ Login no padrão do Mr. Control: administrador, técnico, capataz (usuário + senha) e equipe da fazenda (senha da fazenda)
+- ✅ Cadastro de fazendas e pessoas, fazendas liberadas por pessoa, registro de atividades
+- ✅ Dados compartilhados entre aparelhos, com sincronização incremental e fila sem internet
 - 🔧 Senhas nunca visíveis nem guardadas no app (na versão antiga o painel admin mostrava senhas)
 
 ## Mudanças propositais feitas nas etapas 2–8 (para validar)
