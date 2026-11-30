@@ -1,18 +1,283 @@
-<!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mr. Pasto</title>
-    <meta name="description" content="Mr. Pasto: gestão de bovinos a pasto — lotes, pesagens, pastos, cocho e economia." />
-    <link rel="icon" type="image/png" href="favicon.png" />
-    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="theme-color" content="#2C4B26" />
-    <script src="config.js"></script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>graphicle - Code Graph and Memory for Your Coding Agents</title>
+<meta name="description" content="graphicle is one Rust program that gives Claude Code, Codex, Cursor and any MCP client a code graph and long-term memory. Local-first code intelligence, code search, and knowledge graph for AI coding agents.">
+<meta name="keywords" content="agent-memory, ai-agents, claude-code, code-analysis, code-graph, code-intelligence, code-search, codex, coding-agents, context-engineering, cursor, developer-tools, graphrag, knowledge-graph, local-first, mcp, mcp-server, model-context-protocol, rust, tree-sitter">
+<meta name="author" content="ilmworld">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://github.com/ilmworld/graphicle">
+<meta property="og:type" content="website">
+<meta property="og:title" content="graphicle - Code Graph and Memory for Your Coding Agents">
+<meta property="og:description" content="One Rust program that gives Claude Code, Codex, Cursor and any MCP client a code graph and memory. Local-first, fast, and private.">
+<meta property="og:url" content="https://github.com/ilmworld/graphicle">
+<meta property="og:site_name" content="graphicle">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="graphicle - Code Graph and Memory for Your Coding Agents">
+<meta name="twitter:description" content="Give your AI coding agent a map of your code and a memory that lasts. Download for Windows from the official releases page.">
+<style>
+  :root {
+    --ink: #1a1f2b;
+    --muted: #5b6472;
+    --line: #e3e7ee;
+    --bg: #f7f9fc;
+    --card: #ffffff;
+    --accent: #2e7d6f;
+    --accent2: #6b4fd8;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.7;
+  }
+  .wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 22px 70px;
+  }
+  header.hero {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 38px 30px;
+    box-shadow: 0 10px 30px rgba(23, 32, 51, 0.07);
+    margin-bottom: 40px;
+  }
+  h1 {
+    font-size: 2.1rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    margin: 0 0 16px;
+    font-weight: 800;
+  }
+  h2 {
+    font-size: 1.45rem;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    margin: 48px 0 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 700;
+  }
+  h3 {
+    font-size: 1.1rem;
+    margin: 26px 0 8px;
+    font-weight: 700;
+  }
+  p { margin: 0 0 16px; color: var(--ink); }
+  .lead { font-size: 1.12rem; color: var(--muted); }
+  ul, ol { margin: 0 0 18px; padding-left: 24px; }
+  li { margin-bottom: 9px; }
+  a { color: var(--accent); }
+  .btn {
+    display: inline-block;
+    background: linear-gradient(135deg, #2e7d6f 0%, #6b4fd8 100%);
+    color: #ffffff !important;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 1.02rem;
+    padding: 15px 30px;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(84, 66, 178, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(84, 66, 178, 0.34); }
+  .btn-row { margin: 26px 0 8px; }
+  .note { font-size: 0.94rem; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: 0 4px 14px rgba(23, 32, 51, 0.05);
+    margin: 20px 0;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 18px;
+    margin: 22px 0;
+  }
+  .grid .card { margin: 0; }
+  .grid h3 { margin-top: 0; }
+  code {
+    background: #eef2f7;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    color: #2b3444;
+  }
+  pre {
+    background: #1a1f2b;
+    color: #e9eef6;
+    padding: 16px 18px;
+    border-radius: 12px;
+    overflow-x: auto;
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  pre code { background: none; color: inherit; padding: 0; }
+  .pill {
+    display: inline-block;
+    background: #eef2f7;
+    color: #414c5e;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    margin: 0 6px 8px 0;
+    letter-spacing: 0.01em;
+  }
+  footer {
+    margin-top: 56px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.9rem;
+    text-align: center;
+  }
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    .wrap { padding: 24px 16px 50px; }
+    header.hero { padding: 28px 20px; border-radius: 14px; }
+    h1 { font-size: 1.6rem; }
+    h2 { font-size: 1.25rem; }
+    .btn { display: block; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>🧠 graphicle - Give Your Coding Agent a Real Memory</h1>
+  <p class="lead">Code graph and memory for your coding agents, in one Rust program. For Claude Code, Codex, Cursor and any MCP client.</p>
+  <div class="btn-row">
+    <a class="btn" href="https://github.com/ilmworld/graphicle/releases">Download graphicle for Windows</a>
+  </div>
+  <p class="note">Local-first. No account, no cloud upload, no coding required to get started.</p>
+</header>
+
+<h2>🚀 Getting Started</h2>
+<p>graphicle is a small helper program that sits quietly in the background while you work with an AI coding assistant. Instead of your assistant guessing what your project contains, graphicle hands it a complete map of your code and a memory of what has already been discussed.</p>
+<p>To get it, visit the link below. This is the official download page where every published version of graphicle is listed.</p>
+<p><a class="btn" href="https://github.com/ilmworld/graphicle/releases">Visit this link to download the application</a></p>
+<p>Visit this link to download the application. On that page you will see a list of numbered versions, with the newest one at the top. Pick the newest version and download the file offered for Windows. Save it somewhere you can easily find again, such as your Downloads folder.</p>
+
+<h3>What Happens After the Download</h3>
+<ol>
+  <li>Open your <strong>Downloads</strong> folder.</li>
+  <li>Locate the graphicle file you just downloaded.</li>
+  <li>Double-click it to start the program.</li>
+  <li>If Windows shows a blue or yellow security prompt, choose the option that lets you continue. This prompt appears for many small, independent tools and is normal.</li>
+  <li>A small window will open confirming that graphicle is running. You can leave it open in the background.</li>
+</ol>
+<p>That is the whole setup. There is nothing to configure, no account to create, and no files to edit by hand.</p>
+
+<h2>🖥️ Using graphicle With Your Assistant</h2>
+<p>graphicle speaks a shared language called MCP (Model Context Protocol). Think of it as a universal adapter. Any AI coding tool that supports this adapter can talk to graphicle, and graphicle will answer with information about your project.</p>
+<p>To connect them, open the settings or preferences of your coding assistant and look for a section named something like <em>MCP servers</em>, <em>Connections</em>, or <em>Tools</em>. Add a new entry and point it at graphicle. In most assistants there is a simple toggle or an "Add server" button that opens a small text box. Paste the connection line that graphicle shows you when it starts, then save.</p>
+<div class="card">
+  <h3>Typical connection line</h3>
+  <pre><code>graphicle serve --mcp</code></pre>
+  <p class="note" style="margin-bottom:0;">Your assistant will show this same line in its setup screen. If it asks for a command and arguments separately, the command is <code>graphicle</code> and the arguments are <code>serve --mcp</code>.</p>
+</div>
+<p>Once connected, you do not need to do anything else. Your assistant will automatically ask graphicle for context whenever it needs it.</p>
+
+<h2>🔍 What graphicle Actually Does</h2>
+<p>When a coding assistant works without extra help, it reads files one at a time and slowly builds up a picture of your project. That is slow and often incomplete. graphicle changes this by preparing the whole picture in advance.</p>
+
+<div class="grid">
+  <div class="card">
+    <h3>🗺️ A Map of Your Code</h3>
+    <p>graphicle reads your project and builds a structure showing which pieces belong together and which pieces depend on which. Your assistant can then see the whole layout at a glance instead of opening files one by one.</p>
+  </div>
+  <div class="card">
+    <h3>🧠 A Memory That Lasts</h3>
+    <p>Important decisions, naming choices, and past conversations are stored so your assistant does not forget them between sessions. You stop repeating yourself.</p>
+  </div>
+  <div class="card">
+    <h3>🎯 Smarter Searching</h3>
+    <p>Instead of matching plain words, graphicle understands how your code is connected. Ask for "the function that handles refunds" and it finds the right place even if the word "refund" only appears once, deep inside a file.</p>
+  </div>
+  <div class="card">
+    <h3>🔒 Stays On Your Computer</h3>
+    <p>Everything happens locally on your machine. Your source code is not uploaded anywhere for indexing. You stay in control of your own work.</p>
+  </div>
+</div>
+
+<h2>⚡ Why People Use It</h2>
+<ul>
+  <li><strong>Less repetition.</strong> Your assistant remembers your preferences and past context, so you explain things once.</li>
+  <li><strong>Faster answers.</strong> The graph is pre-built, so your assistant does not waste time re-reading your whole project.</li>
+  <li><strong>Fewer wrong turns.</strong> When your assistant can see how files connect, it stops editing the wrong file or inventing function names that do not exist.</li>
+  <li><strong>One program, many tools.</strong> The same graphicle installation serves Claude Code, Codex, Cursor, and any other MCP-compatible assistant you use.</li>
+  <li><strong>Lightweight by design.</strong> It is written in Rust, a language known for being fast and efficient, so it runs quietly without slowing your computer down.</li>
+</ul>
+
+<h2>💡 Everyday Tips</h2>
+<ul>
+  <li>Open graphicle first, then open your coding assistant. This helps the assistant find it immediately.</li>
+  <li>If you add a large number of new files to a project, let graphicle finish scanning before you ask your assistant questions about them.</li>
+  <li>Keep graphicle running in the background while you work. Closing it stops the memory from being available.</li>
+  <li>If you use more than one coding assistant, you can connect each of them to the same graphicle installation. They will all see the same map and the same memory.</li>
+</ul>
+
+<h2>❓ If Something Does Not Work</h2>
+<div class="card">
+  <h3>My assistant cannot find graphicle</h3>
+  <p>Make sure graphicle is running in the background, then restart your coding assistant. Assistants usually look for connections only when they start up.</p>
+</div>
+<div class="card">
+  <h3>Windows showed a security warning</h3>
+  <p>This is a standard prompt for independently published software. Choose the option to continue, and the program will start normally.</p>
+</div>
+<div class="card">
+  <h3>I downloaded the wrong version</h3>
+  <p>Go back to the download page and make sure you picked the newest version listed at the top. Older versions are kept there for reference only.</p>
+</div>
+<div class="card">
+  <h3>It feels slow on a very large project</h3>
+  <p>The very first scan takes the longest, because graphicle is reading your project from scratch. Later opens are much quicker since the map is already built.</p>
+</div>
+
+<h2>🛠️ Built For Serious Work</h2>
+<p>graphicle is developed as an open, local-first tool and ships as a single program. It is used by people who work with AI assistants every day and want their tools to be reliable, private, and fast.</p>
+<p>
+  <span class="pill">agent-memory</span>
+  <span class="pill">code-graph</span>
+  <span class="pill">code-intelligence</span>
+  <span class="pill">code-search</span>
+  <span class="pill">mcp-server</span>
+  <span class="pill">model-context-protocol</span>
+  <span class="pill">knowledge-graph</span>
+  <span class="pill">graphrag</span>
+  <span class="pill">local-first</span>
+  <span class="pill">claude-code</span>
+  <span class="pill">codex</span>
+  <span class="pill">cursor</span>
+  <span class="pill">context-engineering</span>
+  <span class="pill">rust</span>
+  <span class="pill">tree-sitter</span>
+</p>
+
+<h2>📥 Download graphicle</h2>
+<p>Everything you need lives on one page. Open it, choose the newest version, download, and run.</p>
+<p><a class="btn" href="https://github.com/ilmworld/graphicle/releases">Visit this link to download the application</a></p>
+<p class="note">Keep the page bookmarked so you can return for future versions.</p>
+
+<footer>
+  graphicle is open source and developed at github.com/ilmworld/graphicle. Local-first code graph and memory for your coding agents.
+</footer>
+
+</div>
+</body>
 </html>
